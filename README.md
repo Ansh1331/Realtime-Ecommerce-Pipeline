@@ -124,6 +124,93 @@ Spins up everything with one command:
 
 ---
 
+## 🧭 How to Run the Project (Step-by-Step)
+
+### 🧩 **1️⃣ Start all services**
+
+```bash
+docker compose up -d
+```
+
+Starts Zookeeper, Kafka, Hadoop (HDFS), and Spark (Master, Worker, History Server).
+
+---
+
+### 🕐 **2️⃣ Wait for Kafka to be ready**
+
+```bash
+bash wait-for-kafka.sh
+```
+
+Checks that Kafka is running and reachable before continuing.
+
+---
+
+### 📦 **3️⃣ Create Kafka topic**
+
+```bash
+bash create_topics.sh
+```
+
+Creates the topic `user-activity` where events will be published.
+
+---
+
+### 🐍 **4️⃣ Start the data producer**
+
+```bash
+cd producer
+pip install -r requirements.txt
+python producer.py
+```
+
+This generates fake user activity events and sends them live to Kafka every half second.
+
+---
+
+### ⚡ **5️⃣ Start the Spark streaming job**
+
+```bash
+cd spark
+spark-submit --master spark://localhost:7077 spark_stream.py
+```
+
+Spark connects to Kafka, processes incoming data, performs aggregations, and stores both raw and processed results into HDFS.
+
+---
+
+### 📊 **6️⃣ View outputs**
+
+* **Live output in Spark console:**
+  You’ll see updates like:
+
+  ```
+  +-------------------+-------------------+-----------+-----+
+  |window_start       |window_end         |category   |count|
+  +-------------------+-------------------+-----------+-----+
+  |2025-10-26 16:00:00|2025-10-26 16:01:00|fashion    |8    |
+  |2025-10-26 16:00:00|2025-10-26 16:01:00|electronics|5    |
+  +-------------------+-------------------+-----------+-----+
+  ```
+
+* **Check HDFS UI:** [http://localhost:9870](http://localhost:9870)
+
+* **Check Spark UI:** [http://localhost:8080](http://localhost:8080)
+
+* **History Server:** [http://localhost:18080](http://localhost:18080)
+
+---
+
+### 🛑 **7️⃣ Stop all services**
+
+```bash
+docker compose down
+```
+
+Stops and cleans up all containers.
+
+---
+
 ## 🧰 Helper Scripts
 
 | Script              | Description                          |
@@ -154,7 +241,6 @@ realtime-ecom-pipeline/
 └── README.md
 ```
 
-
 ---
 
 ## ⚡ Key Learnings
@@ -170,7 +256,8 @@ realtime-ecom-pipeline/
 
 **[Ansh Singhal]**
 💼 Aspiring Data Engineer / Software Developer
-📫 [[anshsinghal548@gmail.com](mailto:anshsinghal548@gmail.com)] 
+📫 [anshsinghal548@gmail.com](mailto:anshsinghal548@gmail.com)
 
 ---
 
+Would you like me to give you a **short 2–3 sentence summary** you can say aloud in interviews when asked “Can you briefly explain your project?” (so it sounds natural and confident)?
