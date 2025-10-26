@@ -1,0 +1,99 @@
+networks:
+  ecom-net:
+
+services:
+  # --- Zookeeper ---
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: zk
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks: [ecom-net]
+
+  # --- Kafka ---
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: kafka
+    depends_on: [zookeeper]
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zk:2181
+      # Dual listeners: containers use kafka:9092, host uses localhost:9094
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,HOST://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    networks: [ecom-net]
+
+  # --- Hadoop HDFS (single NN + DN) ---
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.1.3-java8
+    container_name: namenode
+    environment:
+      - CLUSTER_NAME=ecom
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:8020
+    ports:
+      - "9870:9870"   # NameNode UI
+      - "8020:8020"   # HDFS RPC
+    networks: [ecom-net]
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.1.3-java8
+    container_name: datanode
+    depends_on: [namenode]
+    environment:
+      - SERVICE_PRECONDITION=namenode:9870
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:8020
+    ports:
+      - "9864:9864"   # DataNode UI
+    networks: [ecom-net]
+
+  # --- Spark ---
+  spark-master:
+    image: apache/spark:3.5.1
+    container_name: spark-master
+    depends_on: [namenode]
+    networks: [ecom-net]
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    command: >
+      bash -lc "
+        /opt/spark/sbin/start-master.sh &&
+        tail -f /opt/spark/logs/*"
+
+  spark-worker:
+    image: apache/spark:3.5.1
+    container_name: spark-worker
+    depends_on: [spark-master]
+    networks: [ecom-net]
+    ports:
+      - "8081:8081"
+    command: >
+      bash -lc "
+        /opt/spark/sbin/start-worker.sh spark://spark-master:7077 &&
+        tail -f /opt/spark/logs/*"
+
+  spark-history:
+    image: apache/spark:3.5.1
+    container_name: spark-history
+    networks: [ecom-net]
+    ports:
+      - "18080:18080"
+    command: >
+      bash -lc "
+        mkdir -p /tmp/spark-events &&
+        /opt/spark/bin/spark-class org.apache.spark.deploy.history.HistoryServer"
+
+volumes: {}
